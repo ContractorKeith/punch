@@ -109,7 +109,11 @@ mod tests {
     fn timestamps_are_fixed_width_utc_rfc3339() {
         for _ in 0..50 {
             let stamp = super::now().unwrap();
-            assert_eq!(stamp.len(), "2026-11-01T00:00:00.000000000Z".len(), "{stamp}");
+            assert_eq!(
+                stamp.len(),
+                "2026-11-01T00:00:00.000000000Z".len(),
+                "{stamp}"
+            );
             assert!(stamp.ends_with('Z'));
             OffsetDateTime::parse(&stamp, &Rfc3339).unwrap();
         }

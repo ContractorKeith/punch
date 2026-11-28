@@ -45,7 +45,15 @@ pub fn claim_task(
         Actor::Agent(slot) if claimed => Some(slot.as_str()),
         _ => None,
     };
-    set_claim(store, actor, gh, &snapshot.reference(), claimed, slot, Some(snapshot.revision))
+    set_claim(
+        store,
+        actor,
+        gh,
+        &snapshot.reference(),
+        claimed,
+        slot,
+        Some(snapshot.revision),
+    )
 }
 fn set_claim(
     store: &mut Store,
@@ -79,9 +87,12 @@ fn set_claim(
         None
     };
     super::bc::mutate_task(store, |repo| {
-
         let old = resolve(&repo.tasks()?, reference)?.clone();
-        check_revision(&old, revision, "card changed during claim; GitHub may have changed; sync before retrying")?;
+        check_revision(
+            &old,
+            revision,
+            "card changed during claim; GitHub may have changed; sync before retrying",
+        )?;
         let mut changed = false;
         if let Some((project, item, linked)) = &fetched {
             let timestamp = now()?;

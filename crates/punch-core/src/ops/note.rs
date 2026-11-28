@@ -1,4 +1,7 @@
-use super::{project::now, task::{bump_revision, resolve}};
+use super::{
+    project::now,
+    task::{bump_revision, resolve},
+};
 use crate::{error::PunchError, model::*, store::Store};
 pub fn note(
     store: &mut Store,

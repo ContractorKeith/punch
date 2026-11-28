@@ -42,7 +42,7 @@ fn main() -> ExitCode {
     };
     if !args.json && (args.command.is_none() || matches!(args.command, Some(cli::Command::Board))) {
         let actor = args
-            .slot
+            .actor
             .as_ref()
             .map_or(punch_core::model::Actor::Person, |s| {
                 punch_core::model::Actor::Agent(s.clone())
@@ -65,7 +65,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if matches!(args.command, Some(cli::Command::Mcp)) {
-        return match mcp::run(args.slot.as_deref().unwrap_or("mcp")) {
+        return match mcp::run(args.actor.as_deref().unwrap_or("mcp")) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("{}: {}", e.code, e.message);

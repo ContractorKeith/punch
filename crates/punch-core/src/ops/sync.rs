@@ -87,17 +87,10 @@ fn fetch_project(
         .github_repo
         .as_deref()
         .ok_or_else(|| PunchError::storage("missing GitHub repo"))?;
-    let mut items = vec![];
-    let mut indices = BTreeMap::new();
+    let mut merged = Keyed::default();
     for item in gh.list(github, p.sync_scope)? {
         item.validate(item.kind, None)?;
-        let key = (item.kind.to_string(), item.number);
-        if let Some(&index) = indices.get(&key) {
-            items[index] = item;
-        } else {
-            indices.insert(key, items.len());
-            items.push(item);
-        }
+        merged.upsert((item.kind.to_string(), item.number), item);
     }
     let stored: BTreeSet<_> = existing
         .iter()
@@ -106,14 +99,9 @@ fn fetch_project(
     for &(kind, number) in existing {
         let fresh = gh.get(github, kind, number)?;
         fresh.validate(kind, Some(number))?;
-        let key = (kind.to_string(), number);
-        if let Some(&index) = indices.get(&key) {
-            items[index] = fresh;
-        } else {
-            indices.insert(key, items.len());
-            items.push(fresh);
-        }
+        merged.upsert((kind.to_string(), number), fresh);
     }
+    let items = merged.items;
     let issues: BTreeSet<_> = items
         .iter()
         .filter(|i| i.kind == Kind::Issue)
@@ -135,6 +123,29 @@ fn fetch_project(
     Ok(fetched)
 }
 
+struct Keyed<K, T> {
+    items: Vec<T>,
+    indices: BTreeMap<K, usize>,
+}
+impl<K, T> Default for Keyed<K, T> {
+    fn default() -> Self {
+        Self {
+            items: vec![],
+            indices: BTreeMap::new(),
+        }
+    }
+}
+impl<K: Ord, T> Keyed<K, T> {
+    fn upsert(&mut self, key: K, item: T) {
+        if let Some(&index) = self.indices.get(&key) {
+            self.items[index] = item;
+        } else {
+            self.indices.insert(key, self.items.len());
+            self.items.push(item);
+        }
+    }
+}
+
 pub(super) fn linked_pr(gh: &dyn Gh, repo: &str, issue: i64) -> Result<Option<Item>, PunchError> {
     let linked = gh.linked(repo, issue)?;
     for item in &linked {
@@ -152,4 +163,55 @@ pub(super) fn linked_pr(gh: &dyn Gh, repo: &str, issue: i64) -> Result<Option<It
                 .cmp(&b.updated_at)
                 .then(a.number.cmp(&b.number))
         }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Keyed;
+    use std::{cell::Cell, cmp::Ordering, rc::Rc};
+
+    struct Counted(usize, Rc<Cell<usize>>);
+    impl PartialEq for Counted {
+        fn eq(&self, other: &Self) -> bool {
+            self.cmp(other) == Ordering::Equal
+        }
+    }
+    impl Eq for Counted {}
+    impl PartialOrd for Counted {
+        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+    impl Ord for Counted {
+        fn cmp(&self, other: &Self) -> Ordering {
+            self.1.set(self.1.get() + 1);
+            self.0.cmp(&other.0)
+        }
+    }
+
+    #[test]
+    fn keyed_refresh_replaces_in_place_with_logarithmic_comparisons() {
+        const CARDS: usize = 4096;
+        const PER_UPSERT_BUDGET: usize = 128;
+        let comparisons = Rc::new(Cell::new(0));
+        let mut keyed = Keyed::default();
+        let mut upsert = |number, label| {
+            keyed.upsert(Counted(number, comparisons.clone()), (number, label));
+        };
+        (0..CARDS).for_each(|n| upsert(n, "listed"));
+        (0..CARDS).rev().for_each(|n| upsert(n, "refreshed"));
+        upsert(CARDS, "new");
+        let expected: Vec<_> = (0..CARDS)
+            .map(|n| (n, "refreshed"))
+            .chain([(CARDS, "new")])
+            .collect();
+        assert_eq!(keyed.items, expected);
+        let upserts = 2 * CARDS + 1;
+        assert!(
+            comparisons.get() <= upserts * PER_UPSERT_BUDGET,
+            "{} key comparisons for {upserts} upserts; a per-card scan needs about {}",
+            comparisons.get(),
+            CARDS * CARDS / 2
+        );
+    }
 }

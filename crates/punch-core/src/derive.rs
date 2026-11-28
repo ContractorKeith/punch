@@ -46,181 +46,124 @@ mod tests {
     use super::*;
     #[test]
     fn first_matching_rule_wins_for_cards_and_linked_prs() {
+        let card = |state: &str| GhCache {
+            state: state.into(),
+            assignees: vec![],
+            is_draft: Some(false),
+            review_decision: None,
+            linked_pr_number: None,
+            linked_pr_state: None,
+            linked_pr_draft: Some(false),
+            linked_pr_review: None,
+            url: String::new(),
+            fetched_at: String::new(),
+        };
         let cases = [
             (
                 Kind::Issue,
-                "CLOSED",
-                false,
-                false,
-                None,
-                Some("MERGED"),
-                false,
-                None,
+                GhCache {
+                    linked_pr_number: Some(42),
+                    linked_pr_state: Some("MERGED".into()),
+                    ..card("CLOSED")
+                },
                 Column::Shipped,
             ),
-            (
-                Kind::Pr,
-                "MERGED",
-                false,
-                false,
-                None,
-                None,
-                false,
-                None,
-                Column::Shipped,
-            ),
+            (Kind::Pr, card("MERGED"), Column::Shipped),
             (
                 Kind::Issue,
-                "CLOSED",
-                true,
-                false,
-                None,
-                Some("OPEN"),
-                false,
-                Some("CHANGES_REQUESTED"),
+                GhCache {
+                    assignees: vec!["keith".into()],
+                    linked_pr_number: Some(42),
+                    linked_pr_state: Some("OPEN".into()),
+                    linked_pr_review: Some("CHANGES_REQUESTED".into()),
+                    ..card("CLOSED")
+                },
                 Column::Done,
             ),
             (
                 Kind::Pr,
-                "CLOSED",
-                false,
-                false,
-                Some("CHANGES_REQUESTED"),
-                None,
-                false,
-                None,
+                GhCache {
+                    review_decision: Some("CHANGES_REQUESTED".into()),
+                    ..card("CLOSED")
+                },
                 Column::Done,
             ),
             (
                 Kind::Pr,
-                "OPEN",
-                false,
-                false,
-                Some("CHANGES_REQUESTED"),
-                None,
-                false,
-                None,
+                GhCache {
+                    review_decision: Some("CHANGES_REQUESTED".into()),
+                    ..card("OPEN")
+                },
                 Column::Doing,
             ),
             (
                 Kind::Issue,
-                "OPEN",
-                false,
-                false,
-                None,
-                Some("OPEN"),
-                false,
-                Some("CHANGES_REQUESTED"),
+                GhCache {
+                    linked_pr_number: Some(42),
+                    linked_pr_state: Some("OPEN".into()),
+                    linked_pr_review: Some("CHANGES_REQUESTED".into()),
+                    ..card("OPEN")
+                },
                 Column::Doing,
             ),
-            (
-                Kind::Pr,
-                "OPEN",
-                false,
-                false,
-                None,
-                None,
-                false,
-                None,
-                Column::Review,
-            ),
+            (Kind::Pr, card("OPEN"), Column::Review),
             (
                 Kind::Issue,
-                "OPEN",
-                true,
-                false,
-                None,
-                Some("OPEN"),
-                false,
-                None,
+                GhCache {
+                    assignees: vec!["keith".into()],
+                    linked_pr_number: Some(42),
+                    linked_pr_state: Some("OPEN".into()),
+                    ..card("OPEN")
+                },
                 Column::Review,
             ),
             (
                 Kind::Pr,
-                "OPEN",
-                false,
-                true,
-                None,
-                None,
-                false,
-                None,
+                GhCache {
+                    is_draft: Some(true),
+                    ..card("OPEN")
+                },
                 Column::Doing,
             ),
             (
                 Kind::Issue,
-                "OPEN",
-                false,
-                false,
-                None,
-                Some("OPEN"),
-                true,
-                None,
+                GhCache {
+                    linked_pr_number: Some(42),
+                    linked_pr_state: Some("OPEN".into()),
+                    linked_pr_draft: Some(true),
+                    ..card("OPEN")
+                },
                 Column::Doing,
             ),
             (
                 Kind::Issue,
-                "OPEN",
-                true,
-                false,
-                None,
-                None,
-                false,
-                None,
+                GhCache {
+                    assignees: vec!["keith".into()],
+                    ..card("OPEN")
+                },
                 Column::Doing,
             ),
+            (Kind::Issue, card("OPEN"), Column::Todo),
             (
                 Kind::Issue,
-                "OPEN",
-                false,
-                false,
-                None,
-                None,
-                false,
-                None,
+                GhCache {
+                    linked_pr_number: Some(42),
+                    linked_pr_state: Some("CLOSED".into()),
+                    ..card("OPEN")
+                },
                 Column::Todo,
             ),
             (
                 Kind::Issue,
-                "OPEN",
-                false,
-                false,
-                None,
-                Some("CLOSED"),
-                false,
-                None,
-                Column::Todo,
-            ),
-            (
-                Kind::Issue,
-                "OPEN",
-                false,
-                false,
-                None,
-                Some("MERGED"),
-                false,
-                None,
+                GhCache {
+                    linked_pr_number: Some(42),
+                    linked_pr_state: Some("MERGED".into()),
+                    ..card("OPEN")
+                },
                 Column::Todo,
             ),
         ];
-        for (kind, state, assigned, draft, review, linked, linked_draft, linked_review, expected) in
-            cases
-        {
-            let cache = GhCache {
-                state: state.into(),
-                assignees: if assigned {
-                    vec!["keith".into()]
-                } else {
-                    vec![]
-                },
-                is_draft: Some(draft),
-                review_decision: review.map(str::to_owned),
-                linked_pr_number: linked.map(|_| 42),
-                linked_pr_state: linked.map(str::to_owned),
-                linked_pr_draft: Some(linked_draft),
-                linked_pr_review: linked_review.map(str::to_owned),
-                url: String::new(),
-                fetched_at: String::new(),
-            };
+        for (kind, cache, expected) in cases {
             assert_eq!(column(kind, Some(&cache)), expected, "{kind:?}: {cache:?}");
         }
         assert_eq!(column(Kind::Issue, None), Column::Todo);

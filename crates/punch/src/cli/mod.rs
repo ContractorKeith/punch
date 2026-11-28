@@ -11,7 +11,7 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub json: bool,
     #[arg(long = "as", env = "PUNCH_AGENT", global = true)]
-    pub slot: Option<String>,
+    pub actor: Option<String>,
     #[command(subcommand)]
     pub command: Option<Command>,
 }
@@ -241,7 +241,7 @@ pub(crate) fn execute_with_plan(cli: &Cli, plan: Option<&str>) -> Result<Reply, 
         });
     }
     let actor = cli
-        .slot
+        .actor
         .as_ref()
         .map_or(Actor::Person, |s| Actor::Agent(s.clone()));
     if matches!(cli.command, Some(Command::Board)) {
