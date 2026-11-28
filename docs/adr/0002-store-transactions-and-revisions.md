@@ -39,6 +39,11 @@ Status: accepted (records v0.1.0 practice)
   on the id it is about to receive.
 - `add_plan` runs all valid items in one transaction; validation failures
   never write.
+- Timestamps (SPEC section 4: UTC RFC 3339) are written by one `ops::now`
+  with exactly nine fractional digits, e.g. `2026-11-01T00:00:00.000000000Z`.
+  Every timestamp has the same width, so lexical order matches time order and
+  output sizes are predictable. Rows written by v0.1.0 may carry shorter
+  fractions; readers parse, never slice.
 - Due dates must be exactly `YYYY-MM-DD` so lexical ordering in SQL matches
   date ordering.
 - In `Edit`, `due: None` leaves the due date unchanged and `Some(None)`

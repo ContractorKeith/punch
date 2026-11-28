@@ -163,7 +163,7 @@ fn mirror(
         } else {
             format!("{reference} · {}", task.title)
         };
-        let claim = time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339).map_err(PunchError::storage)?;
+        let claim = super::project::now()?;
         let Some((mut card, claimed)) = store.transaction(|repo| {
             if !repo.basecamp_links()?.contains(link) { return Ok(None); }
             let Some(current) = repo.tasks()?.into_iter().find(|t| t.id == task.id) else { return Ok(None); };
