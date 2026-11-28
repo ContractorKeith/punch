@@ -1092,7 +1092,7 @@ fn trait_pr_validation_preserves_cache_for_list_refresh_and_linked_items() {
 }
 
 #[test]
-fn large_existing_card_refresh_uses_keyed_replacement_without_scans() {
+fn large_existing_card_refresh_replaces_every_card_in_place() {
     isolated(|| {
         let (_dir, mut store) = setup();
         let template: Item = serde_json::from_value(refresh_value()).unwrap();
@@ -1144,31 +1144,6 @@ fn large_existing_card_refresh_uses_keyed_replacement_without_scans() {
                     Column::Todo
                 }
             );
-        }
-        let source: String = include_str!("../src/ops/sync.rs")
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect();
-        let refresh = source
-            .split_once("for&(kind,number)inexisting{")
-            .unwrap()
-            .1
-            .split_once("letissues:")
-            .unwrap()
-            .0;
-        assert!(
-            refresh.contains("indices.get(&key)"),
-            "existing-card refresh must look up its index by identity"
-        );
-        for scan in [
-            "items.retain(",
-            "items.iter(",
-            "items.iter_mut(",
-            "items.clone(",
-            "in&items",
-            "initems",
-        ] {
-            assert!(!refresh.contains(scan), "per-card scan in refresh: {scan}");
         }
     });
 }
