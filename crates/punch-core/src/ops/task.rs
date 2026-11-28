@@ -1,7 +1,5 @@
-//! Shared task reference and input validation.
 use crate::{error::*, model::*};
 
-// Refuse exhausted revisions before any task or dependency rows are saved.
 pub(crate) fn bump_revision(task: &mut Task) -> Result<(), PunchError> {
     task.revision = task
         .revision
@@ -39,7 +37,6 @@ pub(super) fn validate_fields(
         return Err(PunchError::usage("priority must be 0-3"));
     }
     if let Some(due) = due {
-        // An exact date shape prevents lexical ordering from differing from date ordering.
         let bytes = due.as_bytes();
         if bytes.len() != 10
             || bytes[4] != b'-'
@@ -67,7 +64,6 @@ pub(super) fn dependencies(
 ) -> Result<Vec<i64>, PunchError> {
     let mut after = vec![];
     for reference in refs {
-        // A new task may refer to the id it is about to receive.
         if reference
             .strip_prefix('t')
             .unwrap_or(reference)

@@ -1,4 +1,3 @@
-//! Dependency-aware ready queue and stable ordering.
 use super::project::find_project;
 use crate::{error::PunchError, model::*, store::Store};
 #[derive(Debug, Default, Clone)]

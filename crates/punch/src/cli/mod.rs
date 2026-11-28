@@ -1,4 +1,3 @@
-//! Command definitions and presenters; storage access goes through ops.
 use clap::{Parser, Subcommand};
 use punch_core::{error::PunchError, model::*, ops, store::Store};
 use serde::Serialize;
@@ -22,11 +21,11 @@ pub enum Command {
         #[command(subcommand)]
         command: BcCommand,
     },
-    /// Run the synchronous stdio MCP server (always an agent).
+    #[command(about = "Run the synchronous stdio MCP server (always an agent)")]
     Mcp,
-    /// Print the embedded agent guide; agents should pass --json.
+    #[command(about = "Print the embedded agent guide; agents should pass --json")]
     Guide,
-    /// Print an MCP registration command without changing configuration.
+    #[command(about = "Print an MCP registration command without changing configuration")]
     Setup {
         #[arg(value_enum)]
         target: SetupTarget,
@@ -222,7 +221,6 @@ pub fn execute(cli: &Cli) -> Result<Reply, PunchError> {
     execute_with_plan(cli, None)
 }
 
-// MCP supplies a validated, bounded plan while sharing the CLI dispatcher.
 pub(crate) fn execute_with_plan(cli: &Cli, plan: Option<&str>) -> Result<Reply, PunchError> {
     if matches!(cli.command, Some(Command::Guide)) {
         return present(Outcome {

@@ -1,4 +1,3 @@
-//! Query methods used by domain operations within a single transaction.
 use crate::{derive, error::PunchError, model::*};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::str::FromStr;
@@ -144,8 +143,6 @@ impl<'a> Repository<'a> {
         project: Option<&str>,
         limit: Option<usize>,
     ) -> Result<Vec<Task>, PunchError> {
-        // Keep only IDs and derived columns in the shared dependency scan. Notes and
-        // auxiliary detail are loaded only after filtering, ordering, and LIMIT.
         let mut stmt = self.db.prepare(
             "WITH task_columns AS (
                 SELECT t.id, CASE
@@ -243,7 +240,6 @@ impl Repository<'_> {
             task.title = item.title.clone();
             task.assignee = assignee;
             task.assignee_kind = task.assignee.as_ref().map(|_| AssigneeKind::Person);
-            // fetched_at alone is not a change: refresh it without a revision bump.
             let same_cache = old.gh_cache.as_ref().is_some_and(|c| {
                 GhCache {
                     fetched_at: cache.fetched_at.clone(),

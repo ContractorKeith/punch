@@ -4,7 +4,6 @@ use crossterm::event::KeyCode::*;
 use punch_core::{model::*, ops, store::Store};
 use std::{path::Path, process::Command};
 
-// Isolate environment variables per subprocess, including render-only tests.
 fn isolated(f: impl FnOnce(&Path)) {
     let name = std::thread::current().name().unwrap().to_owned();
     if std::env::var("PUNCH_TUI_CASE").as_deref() == Ok(&name) {
@@ -124,7 +123,6 @@ fn stale_claim_and_unclaim_reload_without_overwriting() {
     });
 }
 
-// Each caller runs in an isolated subprocess; both external executables are fakes.
 fn fake_tools(dir: &Path) {
     use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("fake-bin");
@@ -290,7 +288,6 @@ fn dropping_board_stops_assignment_and_descendants_before_they_can_write() {
             std::thread::sleep(std::time::Duration::from_millis(150));
             let delayed =
                 dir.join("assignees").exists() || dir.join("descendant-side-effect").exists();
-            // Also clean up the intentionally failing pre-fix run.
             let _ = Command::new("/bin/kill")
                 .args(["-KILL", "--", &format!("-{pid}")])
                 .stderr(std::process::Stdio::null())
@@ -539,7 +536,6 @@ fn in_flight_claim_does_not_block_or_duplicate_and_rechecks_revision() {
         board.key(Char('l').into(), &mut store);
         assert_eq!(board.column, 1);
         board.key(Char('h').into(), &mut store);
-        // The external call holds no write lock; another actor can update immediately.
         ops::note(
             &mut store,
             &Actor::Person,
@@ -824,7 +820,6 @@ fn refused_moves_flash_and_leave_focus_and_store_unchanged() {
             ops::show(&mut store, &Actor::Person, "t1").unwrap().data,
             before
         );
-        // A GitHub snapshot uses the same ops refusal path; a core fixture supplies it.
     });
 }
 #[test]
@@ -1115,7 +1110,6 @@ fn panic_hook_restores_terminal_before_the_previous_hook() {
         super::terminal::install_panic_hook(move || {
             super::terminal::restore_with(&mut *bytes.lock().unwrap(), || {
                 observed.lock().unwrap().push("raw disabled");
-                // Even a raw-mode failure must not skip cursor/screen cleanup.
                 Err(std::io::Error::other("fake terminal"))
             });
         });
@@ -1237,7 +1231,6 @@ fn successful_action_shows_all_warnings_and_keeps_the_local_change() {
             ops::Update::Move(Column::Doing),
         )
         .unwrap();
-        // This phase has no mirror adapter; supply opaque warnings at the outcome boundary.
         outcome.warnings = vec!["mirror unavailable".into(), "unmapped destination".into()];
         board.complete_action(&mut store, outcome).unwrap();
         assert_eq!(board.selected().unwrap().column, Column::Doing);

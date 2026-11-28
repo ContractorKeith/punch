@@ -1,4 +1,3 @@
-//! Responsive board and modal rendering, shared by the terminal and TestBackend.
 use super::model::{Board, COLUMNS, Mode};
 use ratatui::{
     prelude::*,
@@ -45,7 +44,6 @@ pub fn draw(frame: &mut Frame, board: &Board) {
         ]),
         parts[0],
     );
-    // Keep a legible minimum width; small screens retain focused neighbours when possible.
     let visible = (area.width as usize / 20).clamp(1, 6);
     let start = board.column.saturating_sub(visible / 2).min(6 - visible);
     let columns =
@@ -120,7 +118,6 @@ pub fn draw(frame: &mut Frame, board: &Board) {
                 .collect();
             let rect = popup(area, 90, area.height.saturating_sub(2).max(3));
             frame.render_widget(Clear, rect);
-            // ListState scrolls using the bordered list's actual inner height.
             frame.render_stateful_widget(
                 List::new(items)
                     .block(Block::bordered().title("Add · choose project · j/k, Enter, Esc"))

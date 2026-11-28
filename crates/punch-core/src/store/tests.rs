@@ -3,8 +3,6 @@ use super::*;
 use crate::{error::*, model::*, ops};
 use std::process::Command;
 
-// Each database test runs in its own process with its own PUNCH_STATE_DIR.
-// This avoids mutating process-global environment during parallel Rust tests.
 fn isolated(f: impl FnOnce(&Path)) {
     let name = std::thread::current().name().unwrap().to_owned();
     if std::env::var("PUNCH_TEST_CASE").as_deref() == Ok(&name) {
@@ -403,7 +401,6 @@ fn github_dependencies_use_derived_completion_without_deriving_blocked() {
     });
 }
 
-// GitHub cards come from phase 3 sync; insert one directly to test the guards.
 fn github_issue(store: &mut Store) {
     store
         .connection
@@ -447,7 +444,6 @@ fn github_cards_refuse_manual_moves_and_title_edits() {
 #[test]
 fn first_wal_switch_waits_for_readers() {
     isolated(|path| {
-        // A competing opener can retain a rollback-journal read lock after migration.
         drop(Store::open_at(path).unwrap());
         let db = Connection::open(path.join("punch.db")).unwrap();
         db.pragma_update(None, "journal_mode", "DELETE").unwrap();
@@ -571,7 +567,6 @@ fn show_reads_only_the_referenced_task() {
         project(&mut store);
         add(&mut store, "wanted");
         add(&mut store, "unrelated");
-        // Unrelated detail must not be decoded by a single-task read.
         store
             .connection
             .execute("UPDATE tasks SET notes=x'80' WHERE id=2", [])
@@ -692,7 +687,6 @@ fn read_ops_succeed_while_another_connection_holds_write_lock() {
         project(&mut writer);
         add(&mut writer, "committed");
         let mut reader = Store::open_at(path).unwrap();
-        // Fail immediately if an operation attempts to acquire the writer lock.
         reader.connection.busy_timeout(Duration::ZERO).unwrap();
         let tx = writer
             .connection
@@ -725,7 +719,6 @@ fn read_ops_succeed_while_another_connection_holds_write_lock() {
             ops::project_list(&mut reader, &Actor::Person).unwrap().data[0].slug,
             "demo"
         );
-        // Mutations must still serialize behind the writer.
         assert_eq!(
             ops::archive(&mut reader, &Actor::Person, "t1")
                 .unwrap_err()
@@ -854,7 +847,6 @@ fn revision_guard_refuses_stale_moves_edits_archives_and_resets_after_failure() 
         .unwrap();
         assert!(moved.changed);
         assert_eq!(moved.data.revision, 3);
-        // Existing CLI operations remain unconditional and the failed guard did not leak.
         ops::move_task(&mut store, &Actor::Person, "t1", Column::Review).unwrap();
     });
 }

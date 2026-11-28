@@ -1,4 +1,3 @@
-//! Append-only timestamped notes.
 use super::{project::now, task::{bump_revision, resolve}};
 use crate::{error::PunchError, model::*, store::Store};
 pub fn note(

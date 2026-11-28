@@ -1,4 +1,3 @@
-//! Person-only archive and unarchive operations.
 use super::{project::now, task::{bump_revision, resolve}};
 use crate::{error::*, model::*, store::Store};
 fn set_archived(

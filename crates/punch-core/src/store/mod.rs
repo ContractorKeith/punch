@@ -1,4 +1,3 @@
-//! SQLite connection, migrations, and queries. All SQL lives here.
 mod queries;
 use crate::error::{PunchError, STORE_TOO_NEW};
 pub(crate) use queries::Repository;
@@ -20,7 +19,6 @@ pub struct Store {
     expected_revision: Option<(i64, i64)>,
 }
 impl Store {
-    /// Replace the external boundary for callers using fixtures.
     pub fn with_basecamp(mut self, basecamp: std::rc::Rc<dyn crate::basecamp::Basecamp>) -> Self {
         self.basecamp = basecamp;
         self
@@ -39,10 +37,8 @@ impl Store {
         let mut connection = Connection::open(root.join("punch.db"))?;
         connection.busy_timeout(Duration::from_millis(5000))?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
-        // Check the version before changing journal mode on an unsupported store.
         if schema_version(&connection)? != SCHEMA_VERSION {
             let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            // Another opener may have migrated while this connection waited.
             let version = schema_version(&tx)?;
             if version > SCHEMA_VERSION {
                 return Err(PunchError {
@@ -65,7 +61,6 @@ impl Store {
             }
             tx.commit()?;
         }
-        // Journal-mode changes can return BUSY without calling SQLite's busy handler.
         let deadline = Instant::now() + Duration::from_millis(5000);
         loop {
             match connection.pragma_update(None, "journal_mode", "WAL") {
@@ -87,7 +82,6 @@ impl Store {
             expected_revision: None,
         })
     }
-    /// A connection-local counter that changes after another connection commits.
     pub fn data_version(&self) -> Result<i64, PunchError> {
         Ok(self
             .connection
@@ -104,15 +98,12 @@ impl Store {
         self.expected_revision = None;
         result
     }
-    /// Serialize reads and writes at the same consistent operation boundary.
-    /// Read a consistent WAL snapshot without reserving the write lock.
     pub(crate) fn read_transaction<T>(
         &mut self,
         f: impl FnOnce(&Repository<'_>) -> Result<T, PunchError>,
     ) -> Result<T, PunchError> {
         self.transaction_with_behavior(TransactionBehavior::Deferred, f)
     }
-    /// Serialize mutating operations before reading their current state.
     pub(crate) fn transaction<T>(
         &mut self,
         f: impl FnOnce(&Repository<'_>) -> Result<T, PunchError>,

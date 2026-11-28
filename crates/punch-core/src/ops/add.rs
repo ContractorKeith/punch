@@ -1,4 +1,3 @@
-//! Idempotent local task creation.
 use super::{
     project::{find_project, now},
     task::{dependencies, validate_fields},
@@ -97,7 +96,6 @@ pub(super) fn add_in(repo: &Repository<'_>, args: &Add) -> Result<Outcome<Added>
         gh_cache: None,
         basecamp_card: None,
     };
-    // Validate before writing, including the next SQLite rowid, to keep failed plan items empty.
     t.id = tasks
         .iter()
         .map(|t| t.id)

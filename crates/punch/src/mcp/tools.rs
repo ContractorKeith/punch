@@ -1,4 +1,3 @@
-//! Tool schemas and argument conversion share clap's command definitions.
 use crate::cli::{self, Cli};
 use clap::{ArgAction, CommandFactory, Parser};
 use punch_core::error::PunchError;
@@ -33,7 +32,6 @@ pub fn catalog() -> Vec<Tool> {
             tools.push(Tool::new(vec![command.get_name()], command.clone()));
         }
     }
-    // The plan op shares `add` in the CLI but has its own MCP tool.
     if let Some(add) = tools.iter().find(|t| t.name == "add") {
         let mut plan = Tool::new(vec!["add"], add.command.clone());
         plan.name = "add_plan".into();
@@ -47,7 +45,7 @@ fn exposed(arg: &clap::Arg) -> bool {
     !matches!(
         arg.get_id().as_str(),
         "json" | "slot" | "help" | "version" | "file"
-    ) || arg.get_long() == Some("slot") // claim --slot is an op argument; --as is not.
+    ) || arg.get_long() == Some("slot")
 }
 fn property(arg: &clap::Arg) -> Value {
     match arg.get_id().as_str() {
@@ -119,7 +117,6 @@ impl Tool {
                 return Err(PunchError::usage(format!("missing argument: {required}")));
             }
         }
-        // Follow symlinks before opening: devices/FIFOs may consume transport or block.
         let plan = if let Some(path) = object.get("file").and_then(Value::as_str) {
             if path == "-" {
                 return Err(PunchError::usage("stdin is reserved for the MCP transport"));
@@ -137,7 +134,6 @@ impl Tool {
                 .take(MAX_PLAN_BYTES + 1)
                 .read_to_end(&mut bytes)
                 .map_err(PunchError::usage)?;
-            // The second bound also covers a file growing after metadata was read.
             if bytes.len() as u64 > MAX_PLAN_BYTES {
                 return Err(PunchError::usage("MCP plan exceeds 1 MiB"));
             }
@@ -147,7 +143,6 @@ impl Tool {
         };
         let mut raw = vec!["punch".to_owned(), format!("--as={slot}"), "--json".into()];
         raw.extend(self.path.clone());
-        // Named options precede positionals; -- protects titles/refs starting with '-'.
         for arg in self
             .command
             .get_arguments()

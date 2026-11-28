@@ -1,4 +1,3 @@
-//! Terminal-independent board state and key updates.
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use punch_core::{error::PunchError, model::*, ops, store::Store};
 pub const COLUMNS: [Column; 6] = [
@@ -62,7 +61,6 @@ impl Board {
     }
     pub fn reload(&mut self, store: &mut Store) -> Result<(), PunchError> {
         let selected = self.selected().map(|t| t.id);
-        // Read the counter before loading: a concurrent commit then causes another poll.
         let version = store.data_version()?;
         let projects = ops::project_list(store, &self.actor)?.data;
         let tasks = ops::list(
@@ -172,7 +170,6 @@ impl Board {
                 .join("; "),
             Err(error) => format!("{}: {}", error.code, error.message),
         };
-        // Reload even on failure: a remote write or a subset of sync may have succeeded.
         if let Err(error) = self.reload(store) {
             text.push_str(&format!("; reload: {}: {}", error.code, error.message));
         }
@@ -276,7 +273,6 @@ impl Board {
             self.quit = true;
             return;
         }
-        // Shift supplies uppercase commands and text; other chords are not plain input.
         if event.modifiers.intersects(
             KeyModifiers::CONTROL
                 | KeyModifiers::ALT
@@ -403,7 +399,6 @@ impl Board {
             }
             Mode::Board => {}
         }
-        // Keep navigation and quit available while preventing overlapping writes.
         if self.pending.is_some()
             && matches!(
                 key,

@@ -1,4 +1,3 @@
-//! External operations run on a separate connection, never on the terminal thread.
 use punch_core::{error::PunchError, github::RealGh, model::*, ops, store::Store};
 use std::sync::mpsc::{self, Receiver};
 
@@ -14,8 +13,6 @@ pub struct Pending {
 impl Drop for Pending {
     fn drop(&mut self) {
         self.cancellation.cancel();
-        // Network children are killed synchronously. Allow a short bounded reap/ack,
-        // never a network timeout or a SQLite busy wait on the terminal thread.
         let _ = self
             .result
             .recv_timeout(std::time::Duration::from_millis(250));

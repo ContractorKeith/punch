@@ -1,4 +1,3 @@
-//! Private temporary notes file and synchronous editor invocation.
 use punch_core::error::PunchError;
 use std::{
     fs::OpenOptions,
@@ -38,7 +37,6 @@ pub fn edit_with(editor: &str, notes: &str) -> Result<String, PunchError> {
     };
     file.write_all(notes.as_bytes())?;
     drop(file);
-    // EDITOR is a user-owned shell command; the file is passed as a positional arg.
     let status = Command::new("sh")
         .arg("-c")
         .arg(format!("{editor} \"$1\""))

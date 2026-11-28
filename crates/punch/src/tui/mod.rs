@@ -1,4 +1,3 @@
-//! Interactive board adapter. All domain access goes through core operations.
 mod actions;
 mod editor;
 mod model;
@@ -38,7 +37,6 @@ pub fn run(actor: Actor) -> Result<(), PunchError> {
     Ok(())
 }
 
-// Preserve the complete key event at the event-loop boundary.
 fn dispatch_event(board: &mut model::Board, store: &mut Store, event: Event) {
     if let Event::Key(key) = event
         && key.kind != KeyEventKind::Release

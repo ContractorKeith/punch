@@ -1,4 +1,3 @@
-//! External Basecamp boundary; authentication belongs to the installed CLI.
 use crate::model::BasecampLink;
 
 pub trait Basecamp {
@@ -12,7 +11,6 @@ pub trait Basecamp {
 mod real;
 pub use real::RealBasecamp;
 
-// Sanitize at the adapter and ops boundaries, including errors from injected adapters.
 pub(crate) fn diagnostic(input: &str) -> String {
     let lower = input.to_ascii_lowercase();
     let mut out = String::new();
@@ -61,7 +59,6 @@ pub(crate) fn diagnostic(input: &str) -> String {
         if let Some((key, mut start)) = matched {
             start += input[start..].len() - input[start..].trim_start().len();
             out.push_str(&input[at..start]);
-            // A JSON string marker stays intact when the next boundary sanitizes again.
             out.push_str("\"[REDACTED]\"");
             let rest = &input[start..];
             let (scheme, value) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
@@ -76,11 +73,9 @@ pub(crate) fn diagnostic(input: &str) -> String {
             };
             let rest = &rest[scheme_bytes..];
             let end = if rest.starts_with('"') {
-                // Let JSON find the real closing quote, including escapes and Unicode.
                 let mut strings = serde_json::Deserializer::from_str(rest).into_iter::<String>();
                 match strings.next() {
                     Some(Ok(_)) => strings.byte_offset(),
-                    // A malformed or unterminated credential must not expose its tail.
                     _ => rest.len(),
                 }
             } else if let Some(quote @ '\'') = rest.chars().next() {

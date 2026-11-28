@@ -1,4 +1,3 @@
-//! Task filtering, including archived project visibility.
 use super::project::find_project;
 use crate::{error::PunchError, model::*, store::Store};
 #[derive(Debug, Default, Clone)]

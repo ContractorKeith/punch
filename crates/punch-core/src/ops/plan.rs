@@ -1,4 +1,3 @@
-//! Partial-validation plan imports in one transaction.
 use super::{Add, add::add_in};
 use crate::{error::*, model::*, store::Store};
 use serde::Serialize;
@@ -9,7 +8,6 @@ pub enum PlanItem {
     Existing { task: Task },
     Failed { refusals: Vec<Refusal> },
 }
-/// Valid items share one transaction; validation failures never write.
 pub fn add_plan(
     store: &mut Store,
     _actor: &Actor,

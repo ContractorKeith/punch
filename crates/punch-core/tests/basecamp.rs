@@ -709,7 +709,6 @@ fn credentials_are_redacted_before_warnings_and_storage() {
             ] {
                 std::fs::write(root.join("diagnostic"), diagnostic).unwrap();
                 let out = ops::sync(&mut store, &Actor::Person, &NoGh, None).unwrap();
-                // Seed a local task on the first iteration, then retry its dirty mirror.
                 if out.warnings.is_empty() {
                     add(&mut store);
                 }
@@ -752,7 +751,6 @@ fn pending_create_survives_crash_and_adopts_exact_title_on_retry() {
         }
         worker.kill().unwrap();
         worker.wait().unwrap();
-        // Reap the fake CLI as well; remote creation already succeeded.
         let pid = std::fs::read_to_string(root.join("created")).unwrap();
         std::process::Command::new("kill")
             .arg(pid.trim())
@@ -763,7 +761,6 @@ fn pending_create_survives_crash_and_adopts_exact_title_on_retry() {
         let pending = task.basecamp_card.unwrap();
         assert!(pending.dirty);
         assert!(pending.card_id.is_empty());
-        // A fresh crashed lease is skipped; fixture time then advances beyond its five-minute TTL.
         ops::sync(&mut store, &Actor::Person, &NoGh, None).unwrap();
         assert!(
             ops::show(&mut store, &Actor::Person, "t1")
@@ -841,7 +838,6 @@ fn diagnostics_are_capped_at_two_kib_after_redaction() {
         let (store, _) = setup();
         let mut store = store.with_basecamp(Rc::new(punch_core::basecamp::RealBasecamp));
         let root = std::path::PathBuf::from(std::env::var_os("PUNCH_STATE_DIR").unwrap());
-        // A credential crossing the cutoff must be entirely redacted before truncation.
         let diagnostic = format!(
             "{} token={}\n{}",
             "é".repeat(1000),

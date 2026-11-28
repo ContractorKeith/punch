@@ -1,4 +1,3 @@
-//! Basecamp configuration and the shared task mirror boundary.
 use super::project::find_project;
 use crate::{error::*, model::*, store::Store};
 use serde::Serialize;
@@ -97,7 +96,6 @@ pub fn bc_status(
     })
 }
 
-// All task mutations cross this boundary, including add-plan's single transaction.
 pub(super) fn mutate<T>(
     store: &mut Store,
     f: impl FnOnce(&crate::store::Repository<'_>) -> Result<Outcome<T>, PunchError>,
@@ -205,7 +203,6 @@ fn mirror(
             }
         }
         let (saved, discard) = store.transaction(|repo| {
-            // Never attach an old destination or overwrite another creator's association.
             let current = repo.tasks()?.into_iter().find(|t| t.id == task.id);
             let conflict = !repo.basecamp_links()?.contains(link)
                 || current.as_ref().and_then(|t| t.basecamp_card.as_ref()).is_some_and(|c| !c.card_id.is_empty() && c.card_id != card.card_id)
@@ -242,7 +239,6 @@ pub(super) fn reconcile(
     mirror(store, &tasks)
 }
 
-// Save retry intent in the same transaction as the local task mutation.
 fn prepare(repo: &crate::store::Repository<'_>, tasks: &[Task], dirty_existing: bool) -> Result<(), PunchError> {
     let links = repo.basecamp_links()?;
     let projects = repo.projects()?;

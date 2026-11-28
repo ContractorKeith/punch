@@ -20,7 +20,6 @@ class ReleaseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.work = Path(self.temp.name)
-        # A fixed release fixture keeps these tests valid after version bumps.
         self.repo = self.work / "repo"
         (self.repo / "packaging").mkdir(parents=True)
         self.script = self.repo / "packaging" / "release.py"
@@ -163,7 +162,6 @@ class ReleaseTests(unittest.TestCase):
             "punch-v0.1.0-x86_64-apple-darwin.tar.gz",
         ]
         for name in names:
-            # Distinct test bytes, never published as release artifacts.
             self.write_archive(self.work / name, name.encode())
         result = self.run_cli("assemble", "--dir", str(self.work))
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -1,4 +1,3 @@
-//! Domain values and operation payloads; no adapter dependencies.
 use crate::error::PunchError;
 use serde::{Deserialize, Serialize};
 use std::{fmt, str::FromStr};

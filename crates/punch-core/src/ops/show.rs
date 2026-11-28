@@ -1,4 +1,3 @@
-//! Resolve a reference and return complete task detail.
 use crate::{error::{PunchError, UNKNOWN_TASK}, model::*, store::Store};
 pub fn show(
     store: &mut Store,

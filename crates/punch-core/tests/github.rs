@@ -94,7 +94,6 @@ impl Gh for Fake {
 }
 fn setup() -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();
-    // Explicit path avoids racing process-global environment variables in Rust tests.
     let mut store = Store::open_at(dir.path()).unwrap();
     ops::project_add(
         &mut store,
@@ -190,7 +189,6 @@ fn sync_refreshes_closed_and_merged_cards_without_touching_local_fields() {
             .gh_cache
             .unwrap()
             .fetched_at;
-        // Nothing changed on GitHub: fetched_at refreshes, the sync reports no change.
         assert!(
             !ops::sync(&mut store, &Actor::Person, &gh, None)
                 .unwrap()
@@ -464,7 +462,6 @@ fn linked_pr_selection_uses_latest_open_or_merged_closing_reference_and_deduplic
                 .len(),
             2
         );
-        // A PR already stored before its issue was imported keeps its identity and metadata.
         gh.items.borrow_mut()[1].closes = vec![1];
         ops::sync(&mut store, &Actor::Person, &gh, None).unwrap();
         assert!(ops::show(&mut store, &Actor::Person, "demo#2").is_ok());
@@ -609,8 +606,6 @@ fn sync_rolls_back_cards_inserted_before_a_later_refresh_failure() {
     });
 }
 
-// A sync that only refreshes fetched_at must not bump revisions: the TUI uses
-// revision for stale checks and the Basecamp mirror keys off real changes.
 #[test]
 fn resync_without_github_changes_keeps_revision_and_reports_unchanged() {
     let readme = include_str!("../../../README.md");
@@ -648,7 +643,6 @@ fn slow_sync_keeps_reads_and_local_add_available() {
         use std::time::{Duration, Instant};
         let (dir, _store) = setup();
         std::env::set_current_dir(dir.path()).unwrap();
-        // The child gh signals after sync has reached the external boundary.
         let state = std::path::PathBuf::from(std::env::var_os("PUNCH_STATE_DIR").unwrap());
         std::fs::write(state.join("slow"), "").unwrap();
         let worker_root = dir.path().to_path_buf();
@@ -905,7 +899,6 @@ fn slow_claim_and_unclaim_allow_local_edits_and_preserve_them() {
     });
 }
 
-// Exercise malformed GraphQL responses after a valid cache has been imported.
 #[test]
 fn malformed_reference_numbers_fail_sync_without_erasing_cached_links() {
     isolated(|| {
@@ -1152,8 +1145,6 @@ fn large_existing_card_refresh_uses_keyed_replacement_without_scans() {
                 }
             );
         }
-        // Behavior alone cannot catch quadratic merging. Guard the refresh loop's
-        // keyed replacement structurally, without a machine-dependent timing limit.
         let source: String = include_str!("../src/ops/sync.rs")
             .chars()
             .filter(|c| !c.is_whitespace())
