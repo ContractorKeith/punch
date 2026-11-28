@@ -104,10 +104,15 @@ pub(super) fn mutate<T>(
     let (mut out, changed) = store.transaction(|repo| {
         let before = repo.tasks()?;
         let out = f(repo)?;
-        let changed = repo.tasks()?.into_iter().filter(|t| {
-            before.iter().find(|b| b.id == t.id)
-                .is_none_or(|b| b.column != t.column || b.title != t.title || b.slot != t.slot)
-        }).collect::<Vec<_>>();
+        let changed =
+            repo.tasks()?
+                .into_iter()
+                .filter(|t| {
+                    before.iter().find(|b| b.id == t.id).is_none_or(|b| {
+                        b.column != t.column || b.title != t.title || b.slot != t.slot
+                    })
+                })
+                .collect::<Vec<_>>();
         prepare(repo, &changed, true)?;
         Ok((out, changed))
     })?;
@@ -132,12 +137,10 @@ pub(super) fn mutate_task(
     mutate(store, f, refresh_task)
 }
 
-fn mirror(
-    store: &mut Store,
-    tasks: &[Task],
-) -> Result<(bool, Vec<String>), PunchError> {
+fn mirror(store: &mut Store, tasks: &[Task]) -> Result<(bool, Vec<String>), PunchError> {
     let bc = store.basecamp.clone();
-    let (links, projects) = store.read_transaction(|repo| Ok((repo.basecamp_links()?, repo.projects()?)))?;
+    let (links, projects) =
+        store.read_transaction(|repo| Ok((repo.basecamp_links()?, repo.projects()?)))?;
     let mut warnings = vec![];
     let mut changed = false;
     for task in tasks
@@ -163,15 +166,30 @@ fn mirror(
         } else {
             format!("{reference} · {}", task.title)
         };
-        let claim = time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339).map_err(PunchError::storage)?;
+        let claim = time::OffsetDateTime::now_utc()
+            .format(&time::format_description::well_known::Rfc3339)
+            .map_err(PunchError::storage)?;
         let Some((mut card, claimed)) = store.transaction(|repo| {
-            if !repo.basecamp_links()?.contains(link) { return Ok(None); }
-            let Some(current) = repo.tasks()?.into_iter().find(|t| t.id == task.id) else { return Ok(None); };
-            let card = current.basecamp_card.unwrap_or(BasecampCard { card_id: String::new(), dirty: true, last_error: None });
+            if !repo.basecamp_links()?.contains(link) {
+                return Ok(None);
+            }
+            let Some(current) = repo.tasks()?.into_iter().find(|t| t.id == task.id) else {
+                return Ok(None);
+            };
+            let card = current.basecamp_card.unwrap_or(BasecampCard {
+                card_id: String::new(),
+                dirty: true,
+                last_error: None,
+            });
             let claimed = card.card_id.is_empty();
-            if claimed && !repo.claim_basecamp_create(task.id, &claim)? { return Ok(None); }
+            if claimed && !repo.claim_basecamp_create(task.id, &claim)? {
+                return Ok(None);
+            }
             Ok(Some((card, claimed)))
-        })? else { continue; };
+        })?
+        else {
+            continue;
+        };
         let mut created = false;
         let result = if card.card_id.is_empty() {
             bc.find_card(link, &title).and_then(|existing| {
@@ -181,8 +199,13 @@ fn mirror(
                         .and_then(|()| bc.update_title(link, &card.card_id, &title))
                 } else {
                     bc.create(link, column, &title).and_then(|id| {
-                        if id.is_empty() { Err("Basecamp returned an empty card ID".into()) }
-                        else { card.card_id = id; created = true; Ok(()) }
+                        if id.is_empty() {
+                            Err("Basecamp returned an empty card ID".into())
+                        } else {
+                            card.card_id = id;
+                            created = true;
+                            Ok(())
+                        }
                     })
                 }
             })
@@ -197,7 +220,10 @@ fn mirror(
             }
             Err(error) => {
                 let error = crate::basecamp::diagnostic(&error);
-                warnings.push(crate::basecamp::diagnostic(&format!("{BASECAMP_FAILED}: {}: {error}", task.reference())));
+                warnings.push(crate::basecamp::diagnostic(&format!(
+                    "{BASECAMP_FAILED}: {}: {error}",
+                    task.reference()
+                )));
                 card.dirty = true;
                 card.last_error = Some(error);
             }
@@ -205,23 +231,35 @@ fn mirror(
         let (saved, discard) = store.transaction(|repo| {
             let current = repo.tasks()?.into_iter().find(|t| t.id == task.id);
             let conflict = !repo.basecamp_links()?.contains(link)
-                || current.as_ref().and_then(|t| t.basecamp_card.as_ref()).is_some_and(|c| !c.card_id.is_empty() && c.card_id != card.card_id)
+                || current
+                    .as_ref()
+                    .and_then(|t| t.basecamp_card.as_ref())
+                    .is_some_and(|c| !c.card_id.is_empty() && c.card_id != card.card_id)
                 || (claimed && !repo.owns_basecamp_create(task.id, &claim)?);
             if conflict {
                 let stored_same = repo.basecamp_links()?.contains(link)
-                    && current.as_ref().and_then(|t| t.basecamp_card.as_ref())
+                    && current
+                        .as_ref()
+                        .and_then(|t| t.basecamp_card.as_ref())
                         .is_some_and(|c| c.card_id == card.card_id);
                 return Ok((false, created && !stored_same));
             }
             let mut card = card.clone();
-            if current.is_some_and(|t| t.revision != task.revision) { card.dirty = true; }
+            if current.is_some_and(|t| t.revision != task.revision) {
+                card.dirty = true;
+            }
             let saved = repo.save_basecamp_card(task.id, &card)?;
-            if claimed { repo.release_basecamp_create(task.id, &claim)?; }
+            if claimed {
+                repo.release_basecamp_create(task.id, &claim)?;
+            }
             Ok((saved, false))
         })?;
         changed |= saved;
         if discard && let Err(error) = bc.trash_card(link, &card.card_id) {
-                warnings.push(crate::basecamp::diagnostic(&format!("{BASECAMP_FAILED}: {}: cannot trash duplicate card: {error}", task.reference())));
+            warnings.push(crate::basecamp::diagnostic(&format!(
+                "{BASECAMP_FAILED}: {}: cannot trash duplicate card: {error}",
+                task.reference()
+            )));
         }
     }
     Ok((changed, warnings))
@@ -232,22 +270,42 @@ pub(super) fn reconcile(
     project: Option<&str>,
 ) -> Result<(bool, Vec<String>), PunchError> {
     let tasks = store.transaction(|repo| {
-        let tasks = repo.tasks()?.into_iter().filter(|t| project.is_none_or(|p| t.project == p)).collect::<Vec<_>>();
+        let tasks = repo
+            .tasks()?
+            .into_iter()
+            .filter(|t| project.is_none_or(|p| t.project == p))
+            .collect::<Vec<_>>();
         prepare(repo, &tasks, false)?;
         Ok(tasks)
     })?;
     mirror(store, &tasks)
 }
 
-fn prepare(repo: &crate::store::Repository<'_>, tasks: &[Task], dirty_existing: bool) -> Result<(), PunchError> {
+fn prepare(
+    repo: &crate::store::Repository<'_>,
+    tasks: &[Task],
+    dirty_existing: bool,
+) -> Result<(), PunchError> {
     let links = repo.basecamp_links()?;
     let projects = repo.projects()?;
-    for task in tasks.iter().filter(|t| !t.archived && (dirty_existing || t.basecamp_card.is_none())) {
-        if !projects.iter().any(|p| p.id == task.project_id && !p.archived)
-            || !links.iter().any(|l| l.project_id == task.project_id
-                && l.column_map.contains_key(&task.column.to_string())) { continue; }
+    for task in tasks
+        .iter()
+        .filter(|t| !t.archived && (dirty_existing || t.basecamp_card.is_none()))
+    {
+        if !projects
+            .iter()
+            .any(|p| p.id == task.project_id && !p.archived)
+            || !links.iter().any(|l| {
+                l.project_id == task.project_id
+                    && l.column_map.contains_key(&task.column.to_string())
+            })
+        {
+            continue;
+        }
         let mut card = task.basecamp_card.clone().unwrap_or(BasecampCard {
-            card_id: String::new(), dirty: true, last_error: None,
+            card_id: String::new(),
+            dirty: true,
+            last_error: None,
         });
         card.dirty = true;
         repo.save_basecamp_card(task.id, &card)?;

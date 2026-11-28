@@ -1,4 +1,7 @@
-use super::{project::now, task::{bump_revision, resolve}};
+use super::{
+    project::now,
+    task::{bump_revision, resolve},
+};
 use crate::{error::*, model::*, store::Store};
 pub fn move_task(
     store: &mut Store,

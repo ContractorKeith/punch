@@ -14,6 +14,9 @@ pub fn ready(
         if let Some(p) = &args.project {
             find_project(repo, p)?;
         }
-        Ok(Outcome::new(false, repo.ready(args.project.as_deref(), args.limit)?))
+        Ok(Outcome::new(
+            false,
+            repo.ready(args.project.as_deref(), args.limit)?,
+        ))
     })
 }

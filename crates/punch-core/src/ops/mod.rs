@@ -2,24 +2,32 @@ mod task;
 pub use crate::process::Cancellation;
 pub(crate) use task::bump_revision;
 
-macro_rules! operation {
-    ($module:ident) => {
-        mod $module;
-        pub use $module::*;
-    };
-}
-operation!(project);
-operation!(add);
-operation!(list);
-operation!(show);
-operation!(move_task);
-operation!(edit);
-operation!(note);
-operation!(archive);
-operation!(ready);
-operation!(plan);
+mod project;
+pub use project::*;
+mod add;
+pub use add::*;
+mod list;
+pub use list::*;
+mod show;
+pub use show::*;
+mod move_task;
+pub use move_task::*;
+mod edit;
+pub use edit::*;
+mod note;
+pub use note::*;
+mod archive;
+pub use archive::*;
+mod ready;
+pub use ready::*;
+mod plan;
+pub use plan::*;
 
-operation!(sync);
-operation!(claim);
-operation!(bc);
-operation!(update);
+mod sync;
+pub use sync::*;
+mod claim;
+pub use claim::*;
+mod bc;
+pub use bc::*;
+mod update;
+pub use update::*;

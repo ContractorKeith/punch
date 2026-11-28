@@ -1,4 +1,8 @@
-use crate::{error::{PunchError, UNKNOWN_TASK}, model::*, store::Store};
+use crate::{
+    error::{PunchError, UNKNOWN_TASK},
+    model::*,
+    store::Store,
+};
 pub fn show(
     store: &mut Store,
     _actor: &Actor,
@@ -11,12 +15,17 @@ pub fn show(
                 Err(_) => None,
             }
         } else {
-            reference.strip_prefix('t').unwrap_or(reference).parse::<i64>().ok()
+            reference
+                .strip_prefix('t')
+                .unwrap_or(reference)
+                .parse::<i64>()
+                .ok()
         };
         let task = match id {
             Some(id) => repo.task(id)?,
             None => None,
-        }.ok_or_else(|| PunchError::refusal(UNKNOWN_TASK, reference, "unknown task"))?;
+        }
+        .ok_or_else(|| PunchError::refusal(UNKNOWN_TASK, reference, "unknown task"))?;
         Ok(Outcome::new(false, task))
     })
 }
