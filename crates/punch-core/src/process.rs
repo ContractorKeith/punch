@@ -140,15 +140,13 @@ fn kill_group(id: u32) {
         .status();
 }
 
+const POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(10);
+
 pub(crate) fn run_command(
     mut command: Command,
     timeout: std::time::Duration,
 ) -> Result<std::process::Output, String> {
-    use std::{
-        io::Read,
-        process::Stdio,
-        time::{Duration, Instant},
-    };
+    use std::{io::Read, process::Stdio, time::Instant};
     command
         .process_group(0)
         .stdout(Stdio::piped())
@@ -199,7 +197,7 @@ pub(crate) fn run_command(
         if start.elapsed() >= timeout {
             break Some(format!("process timeout after {} ms", timeout.as_millis()));
         }
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(POLL_INTERVAL);
     };
     if let Some(error) = failure {
         let _ = child.stop();
@@ -312,15 +310,17 @@ mod tests {
                 }
                 std::thread::sleep(Duration::from_millis(5));
             }
-            std::thread::sleep(Duration::from_millis(50));
-            let output = Command::new("ps")
-                .args(["-p", &leader, "-o", "stat="])
-                .output()
-                .unwrap();
-            reserved &= String::from_utf8(output.stdout)
-                .unwrap()
-                .trim()
-                .starts_with('Z');
+            let window = Instant::now() + POLL_INTERVAL * 10;
+            while reserved && Instant::now() < window {
+                let output = Command::new("ps")
+                    .args(["-p", &leader, "-o", "stat="])
+                    .output()
+                    .unwrap();
+                reserved = String::from_utf8(output.stdout)
+                    .unwrap()
+                    .trim()
+                    .starts_with('Z');
+            }
             let mut unrelated = Command::new("sleep")
                 .arg("15")
                 .process_group(0)
