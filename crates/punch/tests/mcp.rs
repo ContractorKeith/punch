@@ -966,11 +966,12 @@ fn tool_result_limit_counts_both_serialized_envelopes_and_recovers() {
     }
     let cap = 4 * 1024 * 1024;
     let base = show_with_notes("")[1]["result"].to_string().len();
-    let fitting_notes = (cap - base - 256) / 2;
+    let fitting_notes = (cap - base) / 2;
     let fitting = show_with_notes(&"x".repeat(fitting_notes));
     let result = &fitting[1]["result"];
     assert_eq!(result["isError"], false);
-    assert!((cap - 512..=cap).contains(&result.to_string().len()));
+    assert_eq!(result.to_string().len(), base + 2 * fitting_notes);
+    assert!((cap - 1..=cap).contains(&result.to_string().len()));
     assert_eq!(
         envelope(&fitting[1])["data"]["notes"]
             .as_str()
@@ -978,7 +979,7 @@ fn tool_result_limit_counts_both_serialized_envelopes_and_recovers() {
             .len(),
         fitting_notes
     );
-    for notes in ["x".repeat(fitting_notes + 256), "\"".repeat(900_000)] {
+    for notes in ["x".repeat(fitting_notes + 1), "\"".repeat(900_000)] {
         let replies = show_with_notes(&notes);
         assert_eq!(replies[1]["result"]["isError"], true);
         let refusal = envelope(&replies[1]);

@@ -5,9 +5,13 @@ use crate::{
 };
 use serde::Deserialize;
 
+const TIMESTAMP: &[time::format_description::FormatItem<'static>] = time::macros::format_description!(
+    "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:9]Z"
+);
+
 pub(super) fn now() -> Result<String, PunchError> {
     time::OffsetDateTime::now_utc()
-        .format(&time::format_description::well_known::Rfc3339)
+        .format(TIMESTAMP)
         .map_err(PunchError::storage)
 }
 #[derive(Debug, Clone, Deserialize)]
@@ -94,4 +98,24 @@ pub fn project_archive(
         repo.archive_project(p.id, &now()?)?;
         Ok(Outcome::new(true, find_project(repo, slug)?))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+
+    #[test]
+    fn timestamps_are_fixed_width_utc_rfc3339() {
+        for _ in 0..50 {
+            let stamp = super::now().unwrap();
+            assert_eq!(
+                stamp.len(),
+                "2026-11-01T00:00:00.000000000Z".len(),
+                "{stamp}"
+            );
+            assert!(stamp.ends_with('Z'));
+            OffsetDateTime::parse(&stamp, &Rfc3339).unwrap();
+        }
+    }
 }
