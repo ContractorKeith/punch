@@ -823,6 +823,36 @@ fn refused_moves_flash_and_leave_focus_and_store_unchanged() {
     });
 }
 #[test]
+fn refused_github_card_moves_flash_and_leave_focus_and_store_unchanged() {
+    isolated(|dir| {
+        fake_tools(dir);
+        let mut store = Store::open().unwrap();
+        github_project(&mut store, "alpha", "fake/alpha");
+        ops::sync(
+            &mut store,
+            &Actor::Person,
+            &punch_core::github::RealGh,
+            None,
+        )
+        .unwrap();
+        for actor in [Actor::Person, Actor::Agent("bot".into())] {
+            let mut board = Board::load(&mut store, actor).unwrap();
+            let before = board.selected().unwrap().clone();
+            assert_eq!(before.gh_number, Some(7));
+            board.key(Char('L').into(), &mut store);
+            let status = board.status_text().unwrap();
+            assert!(status.contains("column-is-derived"), "{status}");
+            assert_eq!(board.selected().unwrap(), &before);
+            assert_eq!(
+                ops::show(&mut store, &Actor::Person, &before.reference())
+                    .unwrap()
+                    .data,
+                before
+            );
+        }
+    });
+}
+#[test]
 fn stale_write_flashes_reloads_and_does_not_apply_the_requested_change() {
     isolated(|_| {
         let mut store = seed();
@@ -1217,21 +1247,49 @@ fn event_dispatch_preserves_modifiers_and_ignores_key_releases() {
     });
 }
 
+fn link_alpha_with_todo_only(store: &mut Store) {
+    ops::bc_link(
+        store,
+        &Actor::Person,
+        ops::BcLink {
+            project: "alpha".into(),
+            bucket_id: "123".into(),
+            card_table_id: "456".into(),
+            column_map: [("todo".into(), "10".into())].into(),
+        },
+    )
+    .unwrap();
+}
+fn screen_text(board: &Board) -> String {
+    use ratatui::{Terminal, backend::TestBackend};
+    let mut terminal = Terminal::new(TestBackend::new(160, 24)).unwrap();
+    terminal
+        .draw(|frame| super::view::draw(frame, board))
+        .unwrap();
+    terminal
+        .backend()
+        .buffer()
+        .content
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect()
+}
+
 #[test]
-fn successful_action_shows_all_warnings_and_keeps_the_local_change() {
-    isolated(|_| {
-        use ratatui::{Terminal, backend::TestBackend};
+fn successful_action_shows_mirror_warning_and_keeps_the_local_change() {
+    isolated(|dir| {
+        fake_tools(dir);
         let mut store = seed();
+        link_alpha_with_todo_only(&mut store);
         let mut board = Board::load(&mut store, Actor::Person).unwrap();
         let snapshot = board.selected().unwrap().clone();
-        let mut outcome = ops::update_task(
+        let outcome = ops::update_task(
             &mut store,
             &Actor::Person,
             &snapshot,
             ops::Update::Move(Column::Doing),
         )
         .unwrap();
-        outcome.warnings = vec!["mirror unavailable".into(), "unmapped destination".into()];
         board.complete_action(&mut store, outcome).unwrap();
         assert_eq!(board.selected().unwrap().column, Column::Doing);
         assert_eq!(
@@ -1241,26 +1299,12 @@ fn successful_action_shows_all_warnings_and_keeps_the_local_change() {
                 .column,
             Column::Doing
         );
-        assert_eq!(
-            board.status_text(),
-            Some("mirror unavailable; unmapped destination")
-        );
+        assert_eq!(board.status_text(), Some("basecamp-unmapped: t1: doing"));
         assert_eq!(
             board.last_result.as_deref(),
-            Some("mirror unavailable\nunmapped destination")
+            Some("basecamp-unmapped: t1: doing")
         );
-        let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
-        terminal
-            .draw(|frame| super::view::draw(frame, &board))
-            .unwrap();
-        let text: String = terminal
-            .backend()
-            .buffer()
-            .content
-            .iter()
-            .map(|cell| cell.symbol())
-            .collect();
-        assert!(text.contains("mirror unavailable; unmapped destination"));
+        assert!(screen_text(&board).contains("basecamp-unmapped: t1: doing"));
         board.key(Char('P').into(), &mut store);
         assert!(
             board.status_text().is_none(),
@@ -1268,7 +1312,26 @@ fn successful_action_shows_all_warnings_and_keeps_the_local_change() {
         );
     });
 }
-
+#[test]
+fn action_with_several_mirror_failures_shows_every_warning() {
+    isolated(|dir| {
+        fake_tools(dir);
+        let mut store = seed();
+        link_alpha_with_todo_only(&mut store);
+        let mut board = Board::load(&mut store, Actor::Person).unwrap();
+        board.key(Char('s').into(), &mut store);
+        finish_action(&mut board, &mut store);
+        let status = board.status_text().unwrap();
+        let last = board.last_result.as_deref().unwrap();
+        for task in ["t1", "t2"] {
+            let warning =
+                format!("basecamp-failed: {task}: basecamp exit status: 1: fake-mirror-down");
+            assert!(status.contains(&warning), "{status}");
+            assert!(last.contains(&warning), "{last}");
+        }
+        assert!(screen_text(&board).contains("basecamp-failed: t1"));
+    });
+}
 #[test]
 fn unchanged_editor_notes_explain_wait_requirement_without_a_write() {
     isolated(|_| {
