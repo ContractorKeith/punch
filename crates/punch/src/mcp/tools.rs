@@ -44,8 +44,8 @@ pub fn catalog() -> Vec<Tool> {
 fn exposed(arg: &clap::Arg) -> bool {
     !matches!(
         arg.get_id().as_str(),
-        "json" | "slot" | "help" | "version" | "file"
-    ) || arg.get_long() == Some("slot")
+        "json" | "actor" | "help" | "version" | "file"
+    )
 }
 fn property(arg: &clap::Arg) -> Value {
     match arg.get_id().as_str() {
