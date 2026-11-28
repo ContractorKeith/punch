@@ -1,4 +1,3 @@
-//! Subprocess deadlines shared by external CLI adapters.
 use std::{
     cell::RefCell,
     collections::BTreeSet,
@@ -11,14 +10,12 @@ struct ActionState {
     cancelled: bool,
     groups: BTreeSet<u32>,
 }
-/// Cancellation belongs to one board action, including all of its subsequent CLI calls.
 #[derive(Clone, Default)]
 pub struct Cancellation(Arc<Mutex<ActionState>>);
 thread_local! {
     static CURRENT: RefCell<Option<Cancellation>> = const { RefCell::new(None) };
 }
 impl Cancellation {
-    /// Run existing ops with cancellation on this worker only; restore on unwind too.
     pub fn run<T>(&self, work: impl FnOnce() -> T) -> T {
         struct Restore(Option<Cancellation>);
         impl Drop for Restore {
@@ -29,7 +26,6 @@ impl Cancellation {
         let _restore = Restore(CURRENT.with(|current| current.replace(Some(self.clone()))));
         work()
     }
-    /// Serialize shutdown with spawn/registration so no child can escape that race.
     pub fn cancel(&self) {
         let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         state.cancelled = true;
@@ -92,8 +88,6 @@ impl ChildGroup {
         if self.stopped {
             return self.child.wait();
         }
-        // WNOWAIT keeps even an exited leader's PID reserved by the OS. Kill and
-        // deregister under the cancellation lock before the only reaping wait.
         let mut state = self
             .cancellation
             .as_ref()
@@ -146,7 +140,6 @@ fn kill_group(id: u32) {
         .status();
 }
 
-// Drain both pipes while polling: large process responses must not block on pipe capacity.
 pub(crate) fn run_command(
     mut command: Command,
     timeout: std::time::Duration,
@@ -181,7 +174,6 @@ pub(crate) fn run_command(
                 if count == 0 {
                     return Ok(());
                 }
-                // Only this reader and the final diagnostic snapshot access the buffer.
                 let mut capture = captured.lock().unwrap_or_else(|e| e.into_inner());
                 let keep = count.min(OUTPUT_LIMIT.saturating_sub(capture.bytes.len()));
                 capture.bytes.extend_from_slice(&buffer[..keep]);
@@ -253,9 +245,11 @@ pub(crate) fn run_command(
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
-    // A separately grouped helper inherits the pipes after the command leader exits.
     #[test]
-    #[allow(clippy::zombie_processes)] // Fixture must exit first; the outer test kills the helper.
+    #[allow(
+        clippy::zombie_processes,
+        reason = "fixture must exit first; the outer test kills the helper"
+    )]
     fn detached_pipe_owner_fixture() {
         if std::env::var_os("PUNCH_PIPE_OWNER_FIXTURE").is_none() {
             return;
@@ -318,7 +312,6 @@ mod tests {
                 }
                 std::thread::sleep(Duration::from_millis(5));
             }
-            // Allow the command observer to run after the leader exits.
             std::thread::sleep(Duration::from_millis(50));
             let output = Command::new("ps")
                 .args(["-p", &leader, "-o", "stat="])
@@ -382,7 +375,6 @@ mod tests {
             .unwrap_err();
         assert!(error.contains("cancelled"), "{error}");
         assert!(!dir.path().join("late-write").exists());
-        // Cancellation is action-scoped, including after unwind on the same thread.
         let _ = std::panic::catch_unwind(|| cancellation.run(|| panic!("scope unwind")));
         run_command(command(), std::time::Duration::from_secs(1)).unwrap();
         assert!(dir.path().join("late-write").exists());

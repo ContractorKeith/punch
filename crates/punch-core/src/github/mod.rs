@@ -1,4 +1,3 @@
-//! GitHub boundary. Authentication and transport belong to the installed gh CLI.
 mod real;
 use crate::{error::PunchError, model::*};
 pub use real::RealGh;

@@ -1,4 +1,3 @@
-//! Shell adapter, with pagination for timeline and closing-reference connections.
 use super::*;
 use crate::{
     error::{GH_FAILED, OFFLINE},
@@ -85,7 +84,6 @@ impl RealGh {
         let mut seen = BTreeSet::new();
         let mut pages = 0;
         loop {
-            // Bound even walks that continually return fresh cursors (10,000 nodes).
             if pages >= 100 {
                 return Err(PunchError::refusal(
                     GH_FAILED,
@@ -189,7 +187,6 @@ impl Gh for RealGh {
             None
         };
         for (kind, command) in [(Kind::Issue, "issue"), (Kind::Pr, "pr")] {
-            // gh paginates internally; avoid its default 30-card limit.
             let mut args = vec![
                 command,
                 "list",
@@ -211,7 +208,6 @@ impl Gh for RealGh {
                 .ok_or_else(|| PunchError::refusal(GH_FAILED, repo, "expected GitHub card array"))?
             {
                 let mut item = self.item(value.clone(), kind)?;
-                // Filter authors locally: gh's --author uses search, which caps results at 1,000.
                 if kind == Kind::Pr {
                     if viewer.as_ref().is_some_and(|v| {
                         item.author
@@ -248,7 +244,6 @@ impl Gh for RealGh {
         let mut numbers = BTreeSet::new();
         for node in self.connection(repo, issue, "issue")? {
             let source = &node["source"];
-            // Non-PR inline fragments contain no selected PR fields.
             if source.is_null()
                 || source.as_object().is_some_and(|o| o.is_empty())
                 || source

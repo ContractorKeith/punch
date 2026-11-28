@@ -61,7 +61,6 @@ def regular_member(archive, name):
 
 
 def validate_gzip(archive):
-    # Tar readers may stop at end-of-archive blocks before checking the gzip trailer.
     try:
         with gzip.open(archive, "rb") as stream:
             while stream.read(1024 * 1024):
@@ -126,7 +125,6 @@ def smoke(archive):
     with tempfile.TemporaryDirectory(prefix="punch-package-") as temporary:
         scratch = Path(temporary)
         binary = scratch / "punch"
-        # Read just the binary, never extract arbitrary archive paths or links.
         with tarfile.open(archive) as package_file:
             member = regular_member(package_file, "punch")
             with package_file.extractfile(member) as source:

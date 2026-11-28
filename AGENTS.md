@@ -20,6 +20,7 @@ cargo build
 cargo run -- --help
 cargo test --workspace
 cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
+python3 scripts/comment_lint.py      # no code comments; ratcheted baseline
 PUNCH_STATE_DIR=$(mktemp -d) cargo run -- list   # never touch the real store in dev
 ```
 
@@ -35,6 +36,9 @@ PUNCH_STATE_DIR=$(mktemp -d) cargo run -- list   # never touch the real store in
   rather than redesigning.
 - Test first per behaviour; every fix carries a test that fails without it.
 - Set `PUNCH_STATE_DIR` in every test and dev run.
+- No code comments (`docs/adr/0000-no-code-comments.md`). Record decisions
+  in `docs/adr/`; only `// SAFETY:` blocks are exempt. `/delete-comment`
+  repeats the sweep.
 - Agent rules (no `done`, no archive) are enforced in `ops`, not in docs.
 - Never write to a real GitHub repo or Basecamp project from tests or dev
   runs; use the trait fakes and fake CLIs on `PATH`.

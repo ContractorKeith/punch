@@ -1,4 +1,3 @@
-//! Revision-checked updates for adapters holding a task snapshot.
 use super::{Edit, archive, edit, move_task};
 use crate::{error::PunchError, model::*, store::Store};
 
@@ -7,8 +6,6 @@ pub enum Update {
     Edit(Edit),
     Archive,
 }
-/// Compare the snapshot revision inside the same transaction as one existing op.
-/// Only id and revision are taken from the snapshot; all fields are read afresh.
 pub fn update_task(
     store: &mut Store,
     actor: &Actor,

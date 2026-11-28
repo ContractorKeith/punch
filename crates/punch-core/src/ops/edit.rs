@@ -1,4 +1,3 @@
-//! Atomic field and dependency edits.
 use super::{
     project::now,
     task::{bump_revision, dependencies, resolve, validate_fields},
@@ -9,7 +8,6 @@ pub struct Edit {
     pub title: Option<String>,
     pub notes: Option<String>,
     pub priority: Option<Priority>,
-    /// None leaves due unchanged; Some(None) clears it.
     pub due: Option<Option<String>>,
     pub after: Option<Vec<String>>,
 }

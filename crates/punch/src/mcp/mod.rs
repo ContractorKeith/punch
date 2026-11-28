@@ -1,4 +1,3 @@
-//! Synchronous newline-delimited JSON-RPC; stdout contains protocol responses only.
 mod tools;
 use punch_core::error::PunchError;
 use serde_json::{Value, json, value::RawValue};
@@ -7,8 +6,6 @@ use std::io::{BufRead, Read, Write};
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 const MAX_TOOL_RESULT_BYTES: usize = 4 * 1024 * 1024;
 
-// Parse containers as raw tokens so serde_json's private number tag cannot turn
-// a wire object into a number. Genuine numeric tokens retain exact precision.
 fn wire_value(raw: &RawValue, depth: usize) -> Result<Value, serde_json::Error> {
     if depth >= 128 {
         return Err(serde::de::Error::custom("JSON nesting limit exceeded"));
@@ -38,7 +35,6 @@ fn wire_value(raw: &RawValue, depth: usize) -> Result<Value, serde_json::Error> 
 fn error(id: Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
-// Keep committed writes identifiable without echoing large task fields or diagnostics.
 fn receipt(data: &Value) -> Value {
     if let Some(items) = data.as_array() {
         return Value::Array(items.iter().map(receipt).collect());
@@ -58,7 +54,6 @@ fn receipt(data: &Value) -> Value {
     if let Some(id) = data.get("id") {
         return json!({"id":id});
     }
-    // Sync identifies its per-project outcomes by slug rather than database ID.
     if let Some(project) = data.get("project") {
         return json!({"project":project,"status":data["status"]});
     }
@@ -70,7 +65,6 @@ fn tool_result(result: Result<crate::cli::Reply, PunchError>) -> Value {
         Err(e) => (json!({"ok":false,"refusals":[e.detail()]}), true),
     };
     let response = json!({"content":[{"type":"text","text":value.to_string()}],"structuredContent":value,"isError":failed});
-    // Count both envelopes and JSON escaping, rather than just the domain data.
     if response.to_string().len() > MAX_TOOL_RESULT_BYTES {
         if value["changed"] == true {
             return tool_result(Ok(crate::cli::Reply {
@@ -96,7 +90,6 @@ fn serve(mut input: impl BufRead, mut output: impl Write, slot: &str) -> Result<
     let catalog = tools::catalog();
     let mut initialized = false;
     loop {
-        // At most the payload cap plus CRLF; drain oversize lines without buffering.
         let mut line = Vec::new();
         let read = (&mut input)
             .take((MAX_REQUEST_BYTES + 2) as u64)
@@ -134,7 +127,6 @@ fn serve(mut input: impl BufRead, mut output: impl Write, slot: &str) -> Result<
                     {
                         Some(error(Value::Null, -32600, "Invalid Request"))
                     } else if request.get("id").is_none() {
-                        // Notifications, including initialized, never receive a response.
                         None
                     } else {
                         let method = request["method"].as_str().unwrap_or("");

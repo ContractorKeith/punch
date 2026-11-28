@@ -1,4 +1,3 @@
-//! Stable refusal codes and errors shared by all adapters.
 use serde::Serialize;
 
 pub const OFFLINE: &str = "offline";

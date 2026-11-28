@@ -1,4 +1,3 @@
-//! Claim GitHub cards remotely before committing any local state.
 use super::{
     project::{find_project, now},
     sync::linked_pr,
@@ -35,8 +34,6 @@ pub fn unclaim(
 ) -> Result<Outcome<Task>, PunchError> {
     set_claim(store, actor, gh, reference, false, None, None)
 }
-/// Board snapshots are checked before remote writes and again before the local commit.
-/// No SQLite write lock is held while waiting for GitHub.
 pub fn claim_task(
     store: &mut Store,
     actor: &Actor,
@@ -82,7 +79,6 @@ fn set_claim(
         None
     };
     super::bc::mutate_task(store, |repo| {
-        // Re-read local fields after the remote call so concurrent local edits survive.
 
         let old = resolve(&repo.tasks()?, reference)?.clone();
         check_revision(&old, revision, "card changed during claim; GitHub may have changed; sync before retrying")?;

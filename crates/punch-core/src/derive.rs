@@ -1,4 +1,3 @@
-//! First-match GitHub column derivation, independent of storage and adapters.
 use crate::model::{Column, GhCache, Kind};
 pub fn column(kind: Kind, cache: Option<&GhCache>) -> Column {
     let Some(c) = cache else { return Column::Todo };
@@ -47,7 +46,6 @@ mod tests {
     use super::*;
     #[test]
     fn first_matching_rule_wins_for_cards_and_linked_prs() {
-        // kind, state, assignees, draft, review, linked state/draft/review, expected
         let cases = [
             (
                 Kind::Issue,

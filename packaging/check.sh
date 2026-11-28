@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run checks with a disposable store and fail-closed external CLI shims.
 set -euo pipefail
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/punch-check.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT

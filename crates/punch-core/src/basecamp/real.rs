@@ -1,4 +1,3 @@
-//! basecamp 0.21: card create/move/update with explicit project and table scope.
 use super::Basecamp;
 use crate::model::BasecampLink;
 use serde_json::Value;

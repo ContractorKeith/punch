@@ -1,4 +1,3 @@
-//! Terminal ownership: restore on normal exit, errors, editor suspension, and panic.
 use super::editor;
 use crossterm::{
     cursor::{Hide, Show},
@@ -26,7 +25,6 @@ impl Session {
             ));
         }
         install_panic_hook(restore);
-        // Construct the guard before the first terminal mutation, including partial setup failures.
         let session = Self;
         enable_raw_mode()?;
         execute!(io::stdout(), EnterAlternateScreen, Hide)?;
@@ -51,7 +49,6 @@ impl Drop for Session {
     }
 }
 
-// The restoration boundary is injectable so panic cleanup needs no real terminal in tests.
 pub(super) fn install_panic_hook(restore: impl Fn() + Send + Sync + 'static) {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

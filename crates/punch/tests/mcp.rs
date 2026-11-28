@@ -225,7 +225,6 @@ fn catalog_matches_cli_operations_and_exposes_flag_schemas() {
             "unclaim"
         ]
     );
-    // Read the public CLI's help, independently of the MCP catalog implementation.
     let help = command(&dir)
         .arg("--help")
         .assert()
@@ -241,7 +240,6 @@ fn catalog_matches_cli_operations_and_exposes_flag_schemas() {
         .filter(|name| !name.starts_with('-') && *name != "help")
         .collect::<Vec<_>>();
     for name in cli_names {
-        // SPEC §11 excludes interactive board and transport/setup commands.
         if matches!(name, "board" | "mcp" | "setup") {
             continue;
         }
@@ -581,7 +579,6 @@ fn tool_string_values_are_literal_and_empty_dependencies_are_supported() {
     );
 }
 
-// Keep stdin open: a plan must never wait for EOF or consume the next request.
 fn live_plan_session(dir: &TempDir, path: &std::path::Path) -> Vec<Value> {
     use std::io::{BufRead, Write};
     use std::process::Stdio;
@@ -805,7 +802,6 @@ fn request_line_limit_accepts_one_mib_and_recovers_after_oversize() {
         assert_eq!(reply["id"], Value::Null);
         assert_eq!(reply["error"]["code"], -32600);
     }
-    // Oversized final lines without a newline are refused too.
     let replies = raw_session(&dir, format!("{at_limit} "));
     assert_eq!(replies.len(), 1);
     assert_eq!(replies[0]["error"]["code"], -32600);
@@ -857,7 +853,6 @@ fn basecamp_tools_read_status_and_refuse_agent_link_without_changing_configurati
         .args(["project", "add", "demo"])
         .assert()
         .success();
-    // Linking and status are local operations; no Basecamp service is contacted.
     command(&dir)
         .args([
             "bc",
@@ -971,8 +966,6 @@ fn tool_result_limit_counts_both_serialized_envelopes_and_recovers() {
     }
     let cap = 4 * 1024 * 1024;
     let base = show_with_notes("")[1]["result"].to_string().len();
-    // Each ASCII note byte appears twice. Leave 256 bytes for varying RFC 3339
-    // fractional-second lengths between fixtures on either side of the cap.
     let fitting_notes = (cap - base - 256) / 2;
     let fitting = show_with_notes(&"x".repeat(fitting_notes));
     let result = &fitting[1]["result"];
@@ -985,7 +978,6 @@ fn tool_result_limit_counts_both_serialized_envelopes_and_recovers() {
             .len(),
         fitting_notes
     );
-    // Escaping quotes adds bytes beyond the raw note length, too.
     for notes in ["x".repeat(fitting_notes + 256), "\"".repeat(900_000)] {
         let replies = show_with_notes(&notes);
         assert_eq!(replies[1]["result"]["isError"], true);
@@ -1050,7 +1042,6 @@ fn basecamp_status_result_obeys_four_mib_cap_and_recovers() {
         .args(["add", "--file", plan.to_str().unwrap()])
         .assert()
         .success();
-    // Link only after adding: fixture setup never invokes a remote adapter.
     command(&dir)
         .args([
             "bc",

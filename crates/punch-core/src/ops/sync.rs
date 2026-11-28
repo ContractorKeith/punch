@@ -1,4 +1,3 @@
-//! Pull each repository atomically; report failures without losing successful projects.
 use super::project::{find_project, now};
 use crate::{
     error::*,
@@ -105,7 +104,6 @@ fn fetch_project(
         .map(|(kind, n)| (kind.to_string(), *n))
         .collect();
     for &(kind, number) in existing {
-        // Refresh stored numbers even when outside the open/scope query.
         let fresh = gh.get(github, kind, number)?;
         fresh.validate(kind, Some(number))?;
         let key = (kind.to_string(), number);
@@ -124,7 +122,6 @@ fn fetch_project(
     let mut fetched = vec![];
     for item in &items {
         let stored = stored.contains(&(item.kind.to_string(), item.number));
-        // Retain a previously imported PR's identity and local metadata; only suppress new cards.
         if item.kind == Kind::Pr && !stored && item.closes.iter().any(|n| issues.contains(n)) {
             continue;
         }

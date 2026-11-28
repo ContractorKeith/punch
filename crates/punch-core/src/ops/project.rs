@@ -1,4 +1,3 @@
-//! Project creation, listing, and archival.
 use crate::{
     error::*,
     model::*,

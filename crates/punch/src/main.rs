@@ -1,4 +1,3 @@
-//! CLI adapter over punch-core operations.
 mod cli;
 mod mcp;
 mod tui;
